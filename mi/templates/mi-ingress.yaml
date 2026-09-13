@@ -17,26 +17,48 @@
 # under the License.
 #------------------------------------------------------------------------------------
 
+{{- $openshift := .Values.wso2.openshift | default dict -}}
+{{- $annotations := deepCopy (.Values.wso2.ingress.annotations | default dict) -}}
+{{- if $openshift.enabled -}}
+{{- $termination := include "mi.openshift.termination" . -}}
+{{- $_ := set $annotations "route.openshift.io/termination" $termination -}}
+{{- if eq $termination "reencrypt" -}}
+{{- $_ := set $annotations "route.openshift.io/destination-ca-certificate-secret" (include "mi.openshift.destinationCASecretName" .) -}}
+{{- end -}}
+{{- end }}
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: {{ template "resource.prefix" . }}-{{ .Release.Name }}
-  namespace : {{ .Release.Namespace }}
-{{- if .Values.wso2.ingress.annotations }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+{{ include "micro-integrator.labels" . | indent 4 }}
+{{- if or $annotations .Values.wso2.ingress.ratelimit.enabled }}
   annotations:
-{{ toYaml .Values.wso2.ingress.annotations | indent 4 }}
+{{- if $annotations }}
+{{ toYaml $annotations | indent 4 }}
+{{- end }}
 {{- if .Values.wso2.ingress.ratelimit.enabled }}
     nginx.ingress.kubernetes.io/configuration-snippet: |
-      limit_req zone={{ .Values.wso2.ingress.ratelimit.zoneName }} burst={{ .Values.wso2.ingress.ratelimit.burstLimit }} nodelay;                                                   
+      limit_req zone={{ .Values.wso2.ingress.ratelimit.zoneName }} burst={{ .Values.wso2.ingress.ratelimit.burstLimit }} nodelay;
       limit_req_status 429;
 {{- end }}
 {{- end }}
 spec:
+{{- if .Values.wso2.ingress.ingressClassName }}
   ingressClassName: {{ .Values.wso2.ingress.ingressClassName }}
+{{- end }}
+  {{- /*
+    Only emit spec.tls when a TLS secret is actually supplied. An entry carrying an empty
+    secretName makes OpenShift's ingress-to-route controller treat the Ingress as referencing
+    a missing secret, and it then silently creates no Route at all.
+  */}}
+{{- if .Values.wso2.ingress.tlsSecret }}
   tls:
     - hosts:
-      - {{ .Values.wso2.deployment.hostname | quote }}
+        - {{ .Values.wso2.deployment.hostname | quote }}
       secretName: {{ .Values.wso2.ingress.tlsSecret }}
+{{- end }}
   rules:
     - host: {{ .Values.wso2.deployment.hostname | quote }}
       http:
@@ -55,4 +77,4 @@ spec:
                 name: {{ template "resource.prefix" . }}-{{ .Release.Name }}
                 port:
                   number: {{ add 9164 .Values.wso2.config.portOffset -10 }}
-{{- end}}
+{{- end }}

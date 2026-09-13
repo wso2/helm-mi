@@ -348,7 +348,16 @@ A Helm chart for the deployment of WSO2 Micro Integrator
 | wso2.ingress.ratelimit.burstLimit | string | `""` | Ingress ratelimit burst limit |
 | wso2.ingress.ratelimit.enabled | bool | `false` | Ingress rate limit |
 | wso2.ingress.ratelimit.zoneName | string | `""` | Ingress ratelimit zone name |
-| wso2.ingress.tlsSecret | string | `""` | K8s TLS secret for configured hostname |
+| wso2.ingress.tlsSecret | string | `""` | K8s TLS secret for configured hostname. Leave empty on OpenShift to use the router's default wildcard certificate. |
+| wso2.openshift.enabled | bool | `false` | Enable OpenShift specific resources and defaults |
+| wso2.openshift.route.destinationCACertificate.create | bool | `true` | Create the destination CA secret from confs/backend-ca.crt |
+| wso2.openshift.route.destinationCACertificate.secretName | string | `""` | Use an existing Secret instead. It must carry a PEM certificate under "tls.crt". |
+| wso2.openshift.route.termination | string | `"reencrypt"` | TLS termination of the generated Route: reencrypt, edge or passthrough |
+| wso2.openshift.serviceAccount.bindSCC | bool | `true` | Bind the ServiceAccount to a SecurityContextConstraints |
+| wso2.openshift.serviceAccount.create | bool | `true` | Create a dedicated ServiceAccount for the MI pods |
+| wso2.openshift.serviceAccount.name | string | `""` | ServiceAccount name (defaults to the release resource name) |
+| wso2.openshift.serviceAccount.sccName | string | `"nonroot-v2"` | SCC to bind. The MI image cannot start under the arbitrary UID assigned by "restricted-v2". |
+| wso2.gatewayAPI.backendTLS.enabled | bool | `false` | Route to MI's TLS listeners (8253/9164) and verify with a BackendTLSPolicy. When disabled, routes to MI's plaintext listeners (8290/9201) instead. Needs the BackendTLSPolicy CRD (experimental channel); not available on OpenShift 4.19+. |
 | wso2.gatewayAPI.enabled | bool | `false` | Enable Gateway API resources (alternative to Ingress) |
 | wso2.gatewayAPI.createGateway | bool | `true` | Create a Gateway resource (set to false if using a shared/external Gateway) |
 | wso2.gatewayAPI.gatewayClassName | string | `"envoy"` | GatewayClass name (must exist in cluster, e.g., "envoy" for Envoy Gateway). |

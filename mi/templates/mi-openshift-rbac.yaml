@@ -1,0 +1,49 @@
+{{- $openshift := .Values.wso2.openshift | default dict -}}
+{{- $sa := $openshift.serviceAccount | default dict -}}
+{{- if and $openshift.enabled $sa.create -}}
+# ------------------------------------------------------------------------------------
+# Copyright (c) 2026, WSO2 LLC. (http://www.wso2.org) All Rights Reserved.
+#
+# WSO2 LLC. licenses this file to you under the Apache License,
+# Version 2.0 (the "License"); you may not use this file except
+# in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing,
+# software distributed under the License is distributed on an
+# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+# KIND, either express or implied. See the License for the
+# specific language governing permissions and limitations
+# under the License.
+#------------------------------------------------------------------------------------
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ include "mi.serviceAccountName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+{{ include "micro-integrator.labels" . | indent 4 }}
+{{- if $sa.bindSCC }}
+---
+# The WSO2 MI image owns its files as wso2carbon(10802) and does not relax group
+# permissions, so it cannot run under the arbitrary UID that `restricted-v2` assigns.
+# `nonroot-v2` keeps every other restriction but allows the image's own non-root UID.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "mi.serviceAccountName" . }}-scc
+  namespace: {{ .Release.Namespace }}
+  labels:
+{{ include "micro-integrator.labels" . | indent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: system:openshift:scc:{{ $sa.sccName | default "nonroot-v2" }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "mi.serviceAccountName" . }}
+    namespace: {{ .Release.Namespace }}
+{{- end }}
+{{- end }}

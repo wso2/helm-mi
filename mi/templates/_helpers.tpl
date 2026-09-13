@@ -85,3 +85,38 @@ Create chart name and version as used by the chart label.
 {{- end }}
 {{- end -}}
 
+{{/*
+TLS termination used by the Route that OpenShift generates from the Ingress.
+MI serves HTTPS on both the pass-through and management ports, so the router has to
+re-encrypt; `edge` would send plaintext to an HTTPS listener.
+*/}}
+{{- define "mi.openshift.termination" -}}
+{{- $route := (.Values.wso2.openshift | default dict).route | default dict -}}
+{{- $route.termination | default "reencrypt" -}}
+{{- end -}}
+
+{{/*
+Name of the Secret holding the CA that the router uses to verify the MI pod certificate
+on a reencrypt Route. The ingress-to-route controller reads the PEM from its `tls.crt` key.
+*/}}
+{{- define "mi.openshift.destinationCASecretName" -}}
+{{- $route := (.Values.wso2.openshift | default dict).route | default dict -}}
+{{- $destCA := $route.destinationCACertificate | default dict -}}
+{{- if $destCA.secretName -}}
+{{- $destCA.secretName -}}
+{{- else -}}
+{{- printf "%s-%s-backend-ca" (include "resource.prefix" .) .Release.Name -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+ServiceAccount used by the MI pods.
+*/}}
+{{- define "mi.serviceAccountName" -}}
+{{- $sa := (.Values.wso2.openshift | default dict).serviceAccount | default dict -}}
+{{- if $sa.name -}}
+{{- $sa.name -}}
+{{- else -}}
+{{- printf "%s-%s" (include "resource.prefix" .) .Release.Name -}}
+{{- end -}}
+{{- end -}}

@@ -99,10 +99,40 @@ wso2:
     username: ""
     # -- WSO2 subscription password
     password: ""
+  # -- OpenShift specific behaviour. Enable when deploying to OpenShift / ARO / ROSA.
+  # The Ingress below is reconciled into a Route by the cluster ingress operator
+  # (IngressClass "openshift-default", controller openshift.io/ingress-to-route); this
+  # block supplies what that conversion and the OpenShift security model additionally need.
+  openshift:
+    # -- Enable OpenShift specific resources and defaults
+    enabled: false
+    serviceAccount:
+      # -- Create a dedicated ServiceAccount for the MI pods
+      create: true
+      # -- ServiceAccount name (defaults to the release resource name)
+      name: ""
+      # -- Bind the ServiceAccount to a SecurityContextConstraints
+      bindSCC: true
+      # -- SCC to bind. The WSO2 MI image owns its files as wso2carbon(10802) without
+      # relaxing group permissions, so it cannot start under the arbitrary UID that the
+      # default "restricted-v2" SCC assigns. "nonroot-v2" keeps every other restriction
+      # but permits the image's own non-root UID.
+      sccName: "nonroot-v2"
+    route:
+      # -- TLS termination of the generated Route: reencrypt, edge or passthrough.
+      # MI serves HTTPS on both the pass-through and management ports, so "edge" (which
+      # sends plaintext to the pod) does not work, and "passthrough" cannot do the
+      # path based routing this chart's Ingress relies on.
+      termination: "reencrypt"
+      destinationCACertificate:
+        # -- Create the destination CA secret from confs/backend-ca.crt
+        create: true
+        # -- Use an existing Secret instead. It must carry a PEM certificate under "tls.crt".
+        secretName: ""
   ingress:
     # -- Enable Ingress for MI
     enabled: false
-    # -- Ingress class name
+    # -- Ingress class name. On OpenShift use "openshift-default".
     ingressClassName: ""
     # -- (list) Ingress annotations
     # MI serves HTTPS natively; you must configure your ingress controller for backend HTTPS.
@@ -146,7 +176,13 @@ wso2:
       requestsPerSecond: 10
     # Backend TLS (Replaces backend-protocol: "HTTPS" annotation)
     backendTLS:
-      # -- Enable backend TLS policy
+      # -- Route to MI's TLS listeners (8253/9164) and verify them with a BackendTLSPolicy.
+      # When disabled, the chart routes to MI's plaintext listeners (8290 pass-through, 9201
+      # management) instead, because Gateway API has no other way to originate TLS to a
+      # backend -- pointing at the TLS ports without a policy makes the gateway speak
+      # plaintext to an HTTPS listener and every request fails with 503.
+      # Requires the BackendTLSPolicy CRD (gateway.networking.k8s.io/v1alpha3), which ships
+      # only in the Gateway API experimental channel. It is NOT available on OpenShift 4.19+.
       enabled: false
       # -- Hostname to validate against the backend's TLS certificate CN/SAN (must match the CN in your keystore)
       hostname: "localhost"

@@ -1,4 +1,12 @@
-{{- if .Values.wso2.gatewayAPI.enabled -}}
+{{- /*
+  The Gateway reads its certificate from a Secret in the release namespace, which needs a
+  ReferenceGrant only when the Gateway actually sits in a different namespace.
+
+  The backend Services are deliberately not listed here: they are referenced by the
+  HTTPRoute, which lives in this same namespace, so no grant applies to them. Granting
+  "from Gateway to Service" has no effect, because a Gateway never resolves a Service.
+*/}}
+{{- if and .Values.wso2.gatewayAPI.enabled (ne (.Values.wso2.gatewayAPI.gatewayNamespace | default "default") .Release.Namespace) -}}
 # ------------------------------------------------------------------------------------
 # Copyright (c) 2026, WSO2 LLC. (http://www.wso2.org) All Rights Reserved.
 #
@@ -31,11 +39,5 @@ spec:
   to:
     - group: ""
       kind: Secret
-      name: {{ printf "%s-%s-mi-gateway-tls" (include "resource.prefix" .) .Release.Name }}
-    - group: ""
-      kind: Service
-      name: {{ printf "%s-%s-https" (include "resource.prefix" .) .Release.Name }}
-    - group: ""
-      kind: Service
-      name: {{ printf "%s-%s-http" (include "resource.prefix" .) .Release.Name }}
+      name: {{ .Values.wso2.gatewayAPI.tlsSecret | default (printf "%s-%s-mi-gateway-tls" (include "resource.prefix" .) .Release.Name) }}
 {{- end }}

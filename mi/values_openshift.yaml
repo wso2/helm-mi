@@ -1,0 +1,62 @@
+# ------------------------------------------------------------------------------------
+# WSO2 Integrator: MI - OpenShift (Ingress) overlay
+# ------------------------------------------------------------------------------------
+# Overlay for deploying MI on OpenShift (including Azure Red Hat OpenShift and ROSA)
+# using the Ingress approach. The cluster ingress operator watches Ingress resources
+# through the "openshift-default" IngressClass (controller openshift.io/ingress-to-route)
+# and reconciles each Ingress path into an OpenShift Route served by the HAProxy router,
+# so no Route resource needs to be declared by this chart.
+#
+# Usage:
+#   helm install mi ./mi -n <namespace> \
+#     -f mi/values_openshift.yaml \
+#     --set wso2.deployment.hostname=mi.$(oc get ingresses.config/cluster -o jsonpath='{.spec.domain}')
+#
+# See mi/README.md ("Deploying on OpenShift") for the full walkthrough.
+# ------------------------------------------------------------------------------------
+
+wso2:
+  openshift:
+    enabled: true
+    serviceAccount:
+      create: true
+      bindSCC: true
+      # The MI image runs as wso2carbon(10802) and owns its files as that user without
+      # relaxing group permissions, so the arbitrary UID assigned by the default
+      # "restricted-v2" SCC cannot read or write $WSO2_SERVER_HOME. "nonroot-v2" keeps
+      # every other restriction (no privilege escalation, all capabilities dropped,
+      # non-root enforced) but permits the image's own UID.
+      sccName: "nonroot-v2"
+    route:
+      # MI serves HTTPS on 8253 and on the management port, so the router has to
+      # re-encrypt rather than terminate at the edge.
+      termination: "reencrypt"
+      destinationCACertificate:
+        create: true
+
+  ingress:
+    enabled: true
+    ingressClassName: "openshift-default"
+    # Leave empty to serve the router's default wildcard certificate for
+    # *.apps.<cluster-domain>, which is already trusted by clients on ARO/ROSA.
+    tlsSecret: ""
+
+  gatewayAPI:
+    enabled: false
+
+  deployment:
+    # Must resolve to the cluster ingress domain, e.g. mi.apps.<cluster-domain>.
+    # Override at install time; see the usage example above.
+    hostname: "mi.apps.example.opentlc.com"
+    securityContext:
+      # RHCOS provides SELinux, not AppArmor. The chart already suppresses the AppArmor
+      # settings when wso2.openshift.enabled is true; this makes the intent explicit.
+      apparmor: false
+      # Keep the image's own UID/GID, which the nonroot-v2 SCC permits.
+      enableRunAsUser: true
+      runAsUser: "10802"
+      enableRunAsGroup: true
+      runAsGroup: "10802"
+      # OpenShift assigns the SELinux level per namespace; do not pin one here.
+      seLinux:
+        enabled: false

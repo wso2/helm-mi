@@ -19,6 +19,9 @@ IMPORTANT: Before HTTPRoute can work, ensure the following prerequisites are met
    If not installed, run:
    kubectl apply -f https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.2.0/standard-install.yaml
 
+   ON OPENSHIFT: do NOT run the command above. The Ingress Operator owns these CRDs and
+   admission rejects third party changes to them. They are already present; check with
+     oc get crd -o name | grep gateway.networking.k8s.io
 
 2. A Gateway Controller must be running:
    For Envoy Gateway (default):
@@ -27,6 +30,15 @@ IMPORTANT: Before HTTPRoute can work, ensure the following prerequisites are met
    To install Envoy Gateway:
      helm install eg oci://docker.io/envoyproxy/gateway-helm \
        --version v1.7.0 -n envoy-gateway-system --create-namespace
+
+   ON OPENSHIFT, add --skip-crds so the install does not try to replace the operator's
+   Gateway API CRDs, then apply only Envoy Gateway's own gateway.envoyproxy.io CRDs
+   (needed for rate limiting), and allow its fixed UID 65532:
+     oc adm policy add-scc-to-group nonroot-v2 system:serviceaccounts:envoy-gateway-system
+     helm install eg oci://docker.io/envoyproxy/gateway-helm --version v1.7.0 \
+       -n envoy-gateway-system --create-namespace --skip-crds
+     helm pull oci://docker.io/envoyproxy/gateway-helm --version v1.7.0 --untar
+     oc apply --server-side -f gateway-helm/crds/generated/
 
    For other controllers, see EXAMPLES.md for configuration and installation guidance.
 
@@ -68,8 +80,19 @@ TLS Configuration:
 {{- end }}
 
 {{- if .Values.wso2.gatewayAPI.backendTLS.enabled }}
-Backend TLS:
-  - BackendTLSPolicy enabled for HTTPS backend communication
+Backend TLS: ENABLED
+  - Routes point at MI's TLS listeners ({{ add 8253 .Values.wso2.config.portOffset -10 }} pass-through, {{ add 9164 .Values.wso2.config.portOffset -10 }} management),
+    verified by a BackendTLSPolicy against hostname "{{ .Values.wso2.gatewayAPI.backendTLS.hostname | default "localhost" }}".
+  - Requires the BackendTLSPolicy CRD (gateway.networking.k8s.io/v1alpha3), which ships
+    only in the Gateway API EXPERIMENTAL channel. If install fails with
+    'no matches for kind "BackendTLSPolicy"', the cluster has the standard channel.
+{{- else }}
+Backend TLS: DISABLED
+  - Routes point at MI's PLAINTEXT listeners ({{ add 8290 .Values.wso2.config.portOffset -10 }} pass-through, {{ add 9201 .Values.wso2.config.portOffset -10 }} management),
+    so traffic between the gateway and the pod is not encrypted.
+  - Enable wso2.gatewayAPI.backendTLS only on a cluster that provides the
+    BackendTLSPolicy CRD. On OpenShift 4.19+ it cannot be installed: the Ingress
+    Operator owns the Gateway API CRDs and admission blocks third party changes.
 {{- end }}
 
 {{- if .Values.wso2.gatewayAPI.ratelimit.enabled }}
@@ -77,6 +100,36 @@ Rate Limiting:
   - BackendTrafficPolicy enabled: {{ .Values.wso2.gatewayAPI.ratelimit.requestsPerSecond }}r/s
   - Note: Envoy Gateway's local rate limit does not support a burst/token-bucket parameter at the rule level.
 {{- end }}
+
+{{- else if and .Values.wso2.ingress.enabled (.Values.wso2.openshift | default dict).enabled }}
+================================================================================
+                        OPENSHIFT INGRESS CONFIGURATION
+================================================================================
+
+The cluster ingress operator reconciles this Ingress into one Route per path.
+
+Verify the Routes were created and admitted:
+  oc get ingress,route -n {{ .Release.Namespace }}
+  oc get route -n {{ .Release.Namespace }} \
+    -o custom-columns='NAME:.metadata.name,PATH:.spec.path,TERMINATION:.spec.tls.termination'
+
+Endpoints:
+  Pass-through : https://{{ .Values.wso2.deployment.hostname }}/
+  Management   : https://{{ .Values.wso2.deployment.hostname }}/management
+
+TLS termination: {{ include "mi.openshift.termination" . }}
+{{- if eq (include "mi.openshift.termination" .) "reencrypt" }}
+Destination CA secret: {{ include "mi.openshift.destinationCASecretName" . }}
+
+  The router verifies the certificate MI serves against this secret. If requests return
+  503 and the MI log shows "(unknown_ca) Received fatal alert: unknown_ca", the certificate
+  in the secret does not match the pod's keystore, or it has expired.
+{{- end }}
+
+Pods run under the "{{ ((.Values.wso2.openshift | default dict).serviceAccount | default dict).sccName | default "nonroot-v2" }}" SCC via ServiceAccount "{{ include "mi.serviceAccountName" . }}".
+Confirm with:
+  oc get pod -n {{ .Release.Namespace }} -l deployment={{ template "resource.prefix" . }}-{{ .Release.Name }} \
+    -o jsonpath='{.items[0].metadata.annotations.openshift\.io/scc}{"\n"}'
 
 {{- else if .Values.wso2.ingress.enabled }}
 ================================================================================
@@ -106,6 +159,10 @@ Ports:
   - Metrics/Health: {{ add 9201 .Values.wso2.config.portOffset -10 }}
 
 Health Check:
-  curl http://<GATEWAY_IP>/healthz -H "Host: {{ .Values.wso2.deployment.hostname }}"
+  The /healthz and /liveness endpoints are served on the metrics port ({{ add 9201 .Values.wso2.config.portOffset -10 }}), which is
+  not exposed through the Ingress. Reach them from inside the cluster:
+
+  kubectl run -n {{ .Release.Namespace }} healthcheck --rm -it --restart=Never --image=curlimages/curl -- \
+    curl -s http://{{ template "resource.prefix" . }}-{{ .Release.Name }}:{{ add 9201 .Values.wso2.config.portOffset -10 }}/healthz
 
 ================================================================================

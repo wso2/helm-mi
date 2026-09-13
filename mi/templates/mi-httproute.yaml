@@ -17,10 +17,33 @@
 # under the License.
 #------------------------------------------------------------------------------------
 
+{{- /*
+  Backend selection. Gateway API can only originate TLS to a backend through a
+  BackendTLSPolicy, so the routes must follow wso2.gatewayAPI.backendTLS.enabled:
+
+    enabled  -> MI's TLS listeners (8253 pass-through, 9164 management), verified by the
+                BackendTLSPolicy in mi-policies.yaml.
+    disabled -> MI's plaintext listeners (8290 pass-through, 9201 management). Pointing at
+                the TLS ports without a policy makes the gateway speak plaintext to an
+                HTTPS listener, which MI rejects with
+                "Unrecognized SSL message, plaintext connection?" and the client sees 503.
+
+  BackendTLSPolicy (gateway.networking.k8s.io/v1alpha3) ships only in the Gateway API
+  experimental channel. OpenShift 4.19+ installs the standard channel and blocks third
+  party Gateway API CRDs, so backendTLS cannot be enabled there and the gateway-to-pod
+  hop stays inside the cluster network.
+*/}}
+{{- $prefix := printf "%s-%s" (include "resource.prefix" .) .Release.Name }}
+{{- $offset := .Values.wso2.config.portOffset }}
+{{- $backendTLS := .Values.wso2.gatewayAPI.backendTLS.enabled }}
+{{- $passService := ternary (printf "%s-https" $prefix) (printf "%s-http" $prefix) $backendTLS }}
+{{- $passPort := ternary (add 8253 $offset -10) (add 8290 $offset -10) $backendTLS }}
+{{- $mgmtService := ternary (printf "%s-https" $prefix) (printf "%s-http" $prefix) $backendTLS }}
+{{- $mgmtPort := ternary (add 9164 $offset -10) (add 9201 $offset -10) $backendTLS }}
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
-  name: {{ template "resource.prefix" . }}-{{ .Release.Name }}-mi-httproute
+  name: {{ $prefix }}-mi-httproute
   namespace: {{ .Release.Namespace }}
   labels:
 {{ include "micro-integrator.labels" . | indent 4 }}
@@ -31,36 +54,36 @@ spec:
   hostnames:
     - {{ .Values.wso2.deployment.hostname | quote }}
   rules:
-    # 1. Management API (Port 9164) - HTTPS backend
+    # 1. Management API
     - matches:
         - path:
             type: PathPrefix
             value: /management
       backendRefs:
-        - name: {{ template "resource.prefix" . }}-{{ .Release.Name }}-https
-          port: {{ add 9164 .Values.wso2.config.portOffset -10 }}
+        - name: {{ $mgmtService }}
+          port: {{ $mgmtPort }}
     # 2. Health endpoint (Port 9201) - HTTP backend
     - matches:
         - path:
             type: Exact
             value: /healthz
       backendRefs:
-        - name: {{ template "resource.prefix" . }}-{{ .Release.Name }}-http
-          port: {{ add 9201 .Values.wso2.config.portOffset -10 }}
+        - name: {{ $prefix }}-http
+          port: {{ add 9201 $offset -10 }}
     # 3. Metrics endpoint (Port 9201) - HTTP backend
     - matches:
         - path:
             type: PathPrefix
             value: /metric-service/metric
       backendRefs:
-        - name: {{ template "resource.prefix" . }}-{{ .Release.Name }}-http
-          port: {{ add 9201 .Values.wso2.config.portOffset -10 }}
-    # 4. Main Integration Service (Port 8253) - HTTPS backend - must be last due to catch-all
+        - name: {{ $prefix }}-http
+          port: {{ add 9201 $offset -10 }}
+    # 4. Main Integration Service - must be last due to catch-all
     - matches:
         - path:
             type: PathPrefix
             value: /
       backendRefs:
-        - name: {{ template "resource.prefix" . }}-{{ .Release.Name }}-https
-          port: {{ add 8253 .Values.wso2.config.portOffset -10 }}
+        - name: {{ $passService }}
+          port: {{ $passPort }}
 {{- end }}

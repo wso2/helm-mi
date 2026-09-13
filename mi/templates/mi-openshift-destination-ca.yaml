@@ -1,0 +1,42 @@
+{{- $openshift := .Values.wso2.openshift | default dict -}}
+{{- $route := $openshift.route | default dict -}}
+{{- $destCA := $route.destinationCACertificate | default dict -}}
+{{- if and $openshift.enabled (eq (include "mi.openshift.termination" .) "reencrypt") $destCA.create (not $destCA.secretName) -}}
+# ------------------------------------------------------------------------------------
+# Copyright (c) 2026, WSO2 LLC. (http://www.wso2.org) All Rights Reserved.
+#
+# WSO2 LLC. licenses this file to you under the Apache License,
+# Version 2.0 (the "License"); you may not use this file except
+# in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing,
+# software distributed under the License is distributed on an
+# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+# KIND, either express or implied. See the License for the
+# specific language governing permissions and limitations
+# under the License.
+#------------------------------------------------------------------------------------
+#
+# CA that the OpenShift router uses to verify the MI pod certificate on a reencrypt Route.
+# The router is started with DEFAULT_DESTINATION_CA_PATH set to the service-CA bundle, so a
+# reencrypt Route without its own destinationCACertificate is verified against that bundle
+# and fails against MI's self-signed keystore certificate.
+#
+# The ingress-to-route controller reads the PEM from the `tls.crt` key of this Secret.
+# Replace confs/backend-ca.crt (or point wso2.openshift.route.destinationCACertificate.secretName
+# at your own Secret) whenever the pod serves a certificate from a custom keystore.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ include "mi.openshift.destinationCASecretName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+{{ include "micro-integrator.labels" . | indent 4 }}
+type: Opaque
+stringData:
+  tls.crt: |
+{{ .Files.Get "confs/backend-ca.crt" | indent 4 }}
+{{- end }}

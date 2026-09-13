@@ -55,6 +55,11 @@ spec:
     - port: {{ add 9201 .Values.wso2.config.portOffset -10 }}
       protocol: TCP
       name: metrics
+      # MI serves /healthz, /metric-service and the management API on this internal
+      # HTTP listener as well, so it is the plaintext route to the management API.
+    - port: {{ add 8290 .Values.wso2.config.portOffset -10 }}
+      protocol: TCP
+      name: pass-through-http
     {{- if .Values.wso2.deployment.synapseTest.enabled }}
     - port: {{ add 9008 .Values.wso2.config.portOffset -10 }}
       protocol: TCP

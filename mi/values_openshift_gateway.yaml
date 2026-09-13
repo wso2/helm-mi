@@ -1,0 +1,80 @@
+# ------------------------------------------------------------------------------------
+# WSO2 Integrator: MI - OpenShift (Gateway API) overlay
+# ------------------------------------------------------------------------------------
+# Overlay for deploying MI on OpenShift using the Gateway API instead of Ingress.
+#
+# Read this before choosing it over mi/values_openshift.yaml:
+#
+#   * OpenShift 4.19+ ships the Gateway API *standard* channel CRDs and installs a
+#     ValidatingAdmissionPolicy ("openshift-ingress-operator-gatewayapi-crd-admission")
+#     that refuses any third party attempt to create or modify gateway.networking.k8s.io
+#     CRDs. BackendTLSPolicy (v1alpha3) is an *experimental* channel resource, so it is
+#     absent and cannot be installed. wso2.gatewayAPI.backendTLS therefore cannot be
+#     enabled on OpenShift, and the gateway-to-pod hop stays on the cluster network.
+#
+#   * A Gateway provisions its own cloud load balancer with its own address. It does not
+#     use the OpenShift router, so *.apps.<cluster-domain> DNS does not point at it and
+#     the router's wildcard certificate does not apply. Plan DNS and certificates for the
+#     Gateway address separately.
+#
+#   * The Ingress approach (mi/values_openshift.yaml) keeps router-to-pod TLS through a
+#     reencrypt Route and reuses the cluster's trusted wildcard certificate. Prefer it
+#     unless you specifically need Gateway API features.
+#
+# A Gateway controller must be installed first. See mi/README.md
+# ("Deploying on OpenShift" -> "Gateway API on OpenShift") for the prerequisites.
+#
+# Usage:
+#   helm install mi ./mi -n <namespace> \
+#     -f mi/values_openshift_gateway.yaml \
+#     --set wso2.deployment.hostname=<hostname for the Gateway address>
+# ------------------------------------------------------------------------------------
+
+wso2:
+  openshift:
+    # Still required: the SCC binding and the AppArmor suppression are properties of the
+    # platform, not of the routing mechanism.
+    enabled: true
+    serviceAccount:
+      create: true
+      bindSCC: true
+      sccName: "nonroot-v2"
+
+  ingress:
+    enabled: false
+
+  gatewayAPI:
+    enabled: true
+    createGateway: true
+    # Must match an accepted GatewayClass. "openshift-default" is the OpenShift-native
+    # class (controller openshift.io/gateway-controller/v1); "envoy" is the class from
+    # the GatewayClass manifest at the repository root, for an Envoy Gateway install.
+    gatewayClassName: "envoy"
+    gatewayName: "envoy"
+    # This namespace must already exist; Helm will not create it.
+    gatewayNamespace: "envoy-gateway"
+    # Leave empty to auto-generate a self-signed certificate for the listener. For any
+    # real use, supply a cert-manager managed secret for the Gateway's own hostname.
+    tlsSecret: ""
+    httpListener:
+      enabled: false
+    backendTLS:
+      # Cannot be enabled on OpenShift 4.19+: BackendTLSPolicy is not installable there.
+      # With this false the chart routes to MI's plaintext listeners (8290 pass-through,
+      # 9201 management) rather than speaking plaintext at its TLS ports.
+      enabled: false
+    ratelimit:
+      # Needs the gateway.envoyproxy.io CRDs, which are NOT blocked by the admission
+      # policy and must be installed alongside Envoy Gateway.
+      enabled: false
+
+  deployment:
+    hostname: "mi-gw.apps.example.opentlc.com"
+    securityContext:
+      apparmor: false
+      enableRunAsUser: true
+      runAsUser: "10802"
+      enableRunAsGroup: true
+      runAsGroup: "10802"
+      seLinux:
+        enabled: false

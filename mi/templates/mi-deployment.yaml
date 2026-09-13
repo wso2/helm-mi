@@ -47,7 +47,7 @@ spec:
         checksum.mi.log4j2.properties: {{ include (print $.Template.BasePath "/mi-log4j2-conf.yaml") . | sha256sum }}
         checksum.mi.secret.properties: {{ include (print $.Template.BasePath "/mi-secret-conf.yaml") . | sha256sum }}
         checksum.mi.entrypoint.sh: {{ include (print $.Template.BasePath "/mi-conf-entrypoint.yaml") . | sha256sum }}
-        {{- if and .Values.wso2.deployment.securityContext.apparmor (not (semverCompare ">=1.30-0" .Capabilities.KubeVersion.GitVersion)) }}
+        {{- if and .Values.wso2.deployment.securityContext.apparmor (not (.Values.wso2.openshift | default dict).enabled) (not (semverCompare ">=1.30-0" .Capabilities.KubeVersion.GitVersion)) }}
         container.apparmor.security.beta.kubernetes.io/wso2mi: "runtime/default"
         {{- end }}
       labels:
@@ -55,6 +55,8 @@ spec:
     spec:
       {{- if and (eq "aws" .Values.provider) (.Values.aws.serviceAccountName) }}
       serviceAccountName: {{ .Values.aws.serviceAccountName }}
+      {{- else if (.Values.wso2.openshift | default dict).enabled }}
+      serviceAccountName: {{ include "mi.serviceAccountName" . }}
       {{- end }}
       securityContext:
         {{- if .Values.wso2.deployment.securityContext.enableRunAsUser }}
@@ -67,7 +69,9 @@ spec:
         seccompProfile:
           type: {{ .Values.wso2.deployment.securityContext.seccompProfile.type }}
         {{- end }}
-        {{- if and .Values.wso2.deployment.securityContext.apparmor (semverCompare ">=1.30-0" .Capabilities.KubeVersion.GitVersion) }}
+        {{- /* RHCOS ships SELinux, not AppArmor; the kubelet rejects the Pod outright with
+               "Cannot enforce AppArmor: AppArmor is not enabled on the host". */}}
+        {{- if and .Values.wso2.deployment.securityContext.apparmor (not (.Values.wso2.openshift | default dict).enabled) (semverCompare ">=1.30-0" .Capabilities.KubeVersion.GitVersion) }}
         appArmorProfile:
           type: RuntimeDefault
         {{- end }}
@@ -171,41 +175,26 @@ spec:
               mountPath: /home/wso2carbon/wso2mi-{{ .Values.wso2.deployment.BuildVersion }}/repository/deployment/server/carbonapps
             {{- end }}
             {{- if .Values.wso2.deployment.JKSSecretName }}
-              # Primary keystore
-            - name: keystores
-              mountPath: /home/wso2carbon/wso2mi-{{ .Values.wso2.deployment.BuildVersion }}/repository/resources/security/{{ .Values.wso2.config.keyStore.primary.fileName }}
-              subPath: {{ .Values.wso2.config.keyStore.primary.fileName }}
-              # Internal keystore
-            - name: keystores
-              mountPath: /home/wso2carbon/wso2mi-{{ .Values.wso2.deployment.BuildVersion }}/repository/resources/security/{{ .Values.wso2.config.keyStore.internal.fileName }}
-              subPath: {{ .Values.wso2.config.keyStore.internal.fileName }}
-            {{- if and (.Values.wso2.config.transport) (.Values.wso2.config.transport.http) (.Values.wso2.config.transport.http.nonBlocking) (.Values.wso2.config.transport.http.nonBlocking.listener) (.Values.wso2.config.transport.http.nonBlocking.listener.keystore) }}
-              # Transport listener keystore
-            - name: keystores
-              mountPath: /home/wso2carbon/wso2mi-{{ .Values.wso2.deployment.BuildVersion }}/repository/resources/security/{{ .Values.wso2.config.transport.http.nonBlocking.listener.keystore.fileName }}
-              subPath: {{ .Values.wso2.config.keyStore.transport.listener.fileName }}
+            {{- /*
+              Keystores and truststores supplied through the JKS secret. The filenames are
+              collected into a deduplicated list first: the primary and internal keystores
+              default to the same file (wso2carbon.jks), and two volumeMounts sharing one
+              mountPath is rejected by the API server. A `helm upgrade` hides the fault,
+              because volumeMounts strategic-merge on mountPath, so it only surfaces as a
+              failed `helm install` on a clean namespace.
+            */}}
+            {{- $security := printf "/home/wso2carbon/wso2mi-%s/repository/resources/security" .Values.wso2.deployment.BuildVersion }}
+            {{- $stores := list .Values.wso2.config.keyStore.primary.fileName .Values.wso2.config.keyStore.internal.fileName .Values.wso2.config.trustStore.primary.fileName }}
+            {{- $nonBlocking := dig "transport" "http" "nonBlocking" dict .Values.wso2.config }}
+            {{- range $role := list "listener" "sender" }}
+            {{- $endpoint := dig $role dict $nonBlocking }}
+            {{- $stores = append $stores (dig "keystore" "fileName" "" $endpoint) }}
+            {{- $stores = append $stores (dig "truststore" "fileName" "" $endpoint) }}
             {{- end }}
-            {{- if and (.Values.wso2.config.transport) (.Values.wso2.config.transport.http) (.Values.wso2.config.transport.http.nonBlocking) (.Values.wso2.config.transport.http.nonBlocking.sender) (.Values.wso2.config.transport.http.nonBlocking.sender.keystore) }}
-              # Transport sender keystore
+            {{- range $file := $stores | compact | uniq }}
             - name: keystores
-              mountPath: /home/wso2carbon/wso2mi-{{ .Values.wso2.deployment.BuildVersion }}/repository/resources/security/{{ .Values.wso2.config.transport.http.nonBlocking.sender.keystore.fileName }}
-              subPath: {{ .Values.wso2.config.keyStore.transport.sender.fileName }}
-            {{- end }}
-              # Primary Truststore
-            - name: keystores
-              mountPath: /home/wso2carbon/wso2mi-{{ .Values.wso2.deployment.BuildVersion }}/repository/resources/security/{{ .Values.wso2.config.trustStore.primary.fileName }}
-              subPath: {{ .Values.wso2.config.trustStore.primary.fileName }}
-            {{- if and (.Values.wso2.config.transport) (.Values.wso2.config.transport.http) (.Values.wso2.config.transport.http.nonBlocking) (.Values.wso2.config.transport.http.nonBlocking.listener) (.Values.wso2.config.transport.http.nonBlocking.listener.truststore) }}
-              # Transport listener Truststore
-            - name: keystores
-              mountPath: /home/wso2carbon/wso2mi-{{ .Values.wso2.deployment.BuildVersion }}/repository/resources/security/{{ .Values.wso2.config.transport.http.nonBlocking.listener.truststore.fileName }}
-              subPath: {{ .Values.wso2.config.trustStore.transport.listener.fileName }}
-            {{- end }}
-            {{- if and (.Values.wso2.config.transport) (.Values.wso2.config.transport.http) (.Values.wso2.config.transport.http.nonBlocking) (.Values.wso2.config.transport.http.nonBlocking.sender) (.Values.wso2.config.transport.http.nonBlocking.sender.truststore) }}
-              # Transport sender Truststore
-            - name: keystores
-              mountPath: /home/wso2carbon/wso2mi-{{ .Values.wso2.deployment.BuildVersion }}/repository/resources/security/{{ .Values.wso2.config.transport.http.nonBlocking.sender.truststore.fileName }}
-              subPath: {{ .Values.wso2.config.trustStore.transport.sender.fileName }}
+              mountPath: {{ $security }}/{{ $file }}
+              subPath: {{ $file }}
             {{- end }}
             {{- end }}
             {{- if .Values.wso2.config.secureVault.enabled }}

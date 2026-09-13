@@ -138,6 +138,89 @@ kubectl port-forward svc/<service-name> 9743:9743 -n <namespace>
 
 Currently, the MI helm charts are tested with the following cluster providers,
 
+### Red Hat OpenShift (OCP / ARO / ROSA)
+
+OpenShift reconciles Ingress resources into Routes, so the Ingress path of this chart is used
+directly. Enable the OpenShift overlay and point the hostname at the cluster ingress domain:
+
+```bash
+helm install mi ./mi -n wso2-mi \
+  -f mi/values_openshift.yaml \
+  --set wso2.deployment.hostname=mi.$(oc get ingresses.config/cluster -o jsonpath='{.spec.domain}')
+```
+
+The equivalent values, if you prefer to inline them:
+
+```yaml
+wso2:
+  openshift:
+    # Creates a ServiceAccount bound to the nonroot-v2 SCC and adds the
+    # route.openshift.io/* annotations that drive the Ingress-to-Route conversion.
+    enabled: true
+    serviceAccount:
+      create: true
+      bindSCC: true
+      sccName: "nonroot-v2"
+    route:
+      termination: "reencrypt"
+      destinationCACertificate:
+        create: true
+  ingress:
+    enabled: true
+    ingressClassName: "openshift-default"
+    # Empty: the router serves its own wildcard certificate for *.apps.<cluster-domain>.
+    tlsSecret: ""
+  gatewayAPI:
+    enabled: false
+  deployment:
+    hostname: "mi.apps.<cluster-domain>"
+    securityContext:
+      # RHCOS has SELinux, not AppArmor.
+      apparmor: false
+```
+
+When mounting your own keystore, supply a destination CA that matches the certificate MI serves,
+under the `tls.crt` key:
+
+```bash
+oc create secret generic mi-keystores -n wso2-mi \
+  --from-file=wso2carbon.jks=wso2carbon.jks \
+  --from-file=client-truststore.jks=client-truststore.jks
+
+oc create secret generic mi-backend-ca -n wso2-mi --from-file=tls.crt=mi-public-cert.pem
+
+helm upgrade mi ./mi -n wso2-mi -f mi/values_openshift.yaml \
+  --set wso2.deployment.hostname=mi.apps.<cluster-domain> \
+  --set wso2.deployment.JKSSecretName=mi-keystores \
+  --set wso2.openshift.route.destinationCACertificate.secretName=mi-backend-ca
+```
+
+Refer to [Deploying on OpenShift](./README.md#deploying-on-openshift) for the reasoning behind
+each setting and for troubleshooting.
+
+#### OpenShift with Gateway API
+
+Use [values_openshift_gateway.yaml](./values_openshift_gateway.yaml) instead. A Gateway
+controller must already be installed — see
+[Gateway API on OpenShift](./README.md#gateway-api-on-openshift), which covers the two
+OpenShift specifics: the controller's Helm chart needs `--skip-crds` because the Ingress
+Operator owns the Gateway API CRDs, and `wso2.gatewayAPI.backendTLS` cannot be enabled
+because BackendTLSPolicy is not installable there.
+
+```bash
+helm install mi ./mi -n wso2-mi-gw \
+  -f mi/values_openshift_gateway.yaml \
+  --set wso2.deployment.hostname=mi-gw.example.com
+```
+
+A Gateway provisions its own load balancer, so resolve the hostname to that address rather
+than to the OpenShift router:
+
+```bash
+oc get gateway <gateway-name> -n <gateway-namespace> \
+  -o jsonpath='{.status.addresses[0].value}{"\n"}'
+```
+
 ### Amazon Elastic Kubernetes Service (EKS)
 
 To use EKS, set the provider as `aws` and define the necessary configurations under `aws` sections as follows,
