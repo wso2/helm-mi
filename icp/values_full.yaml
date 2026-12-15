@@ -164,7 +164,7 @@ wso2:
     # -- Hostname of the ICP deployment
     hostname: ""
     # -- Build version of the ICP
-    BuildVersion: "2.0.0"
+    BuildVersion: "2.1.0"
     # -- K8s secret name which contains JKS files
     JKSSecretName: ""
     # -- Image pull secrets for pulling the container image from a private registry
@@ -249,7 +249,7 @@ wso2:
       entryPoint:
         defaultMode: "0407"
 
-  # Integration Control Plane (ICP) 2.0 product configurations
+  # Integration Control Plane (ICP) 2.1 product configurations
   config:
     # -- ICP server port (console, GraphQL, observability, auth — all served here)
     serverPort: 9446
@@ -283,11 +283,21 @@ wso2:
     # maxRefreshTokensPerUser: 10
     # -- Allow insecure TLS for MI artifacts API
     artifactsApiAllowInsecureTLS: false
+    # -- Reach MI management APIs through the heartbeat tunnel instead of calling the MI pod directly
+    #    (for MI behind a load balancer). Needs an MI version that supports tunneled commands.
+    # miTunnelEnabled: false
+    # -- How often (seconds) the workflow tunnel is swept for expired mutations
+    # workflowSweepIntervalSeconds: 300
+    # -- Audit log file (JSONL). Set to "" to turn off file output.
+    # auditLogFilePath: "../logs/audit.log"
+    # -- Extra allowed CORS origins. Defaults to https://<hostname>; set only to allow other origins.
+    # corsAllowedOrigins:
+    #   - "https://icp.wso2.com"
     # -- Enable observability
     # observabilityEnabled: true
     # Credentials database configuration
     credentialsDb:
-      # -- Credentials database type (h2, postgresql, mysql, mssql)
+      # -- Credentials database type (h2, postgresql, mysql, mssql, oracle)
       # dbType: "h2"
       # -- Credentials database host
       # dbHost: "localhost"
@@ -303,7 +313,7 @@ wso2:
     storage:
       # -- Heartbeat timeout in seconds
       # heartbeatTimeoutSeconds: 30
-      # -- Database type (h2, mysql, mssql, postgresql)
+      # -- Database type (h2, mysql, mssql, postgresql, oracle)
       # dbType: "h2"
       # -- Database host
       # dbHost: "localhost"
@@ -321,6 +331,13 @@ wso2:
       # minIdleConnections: 5
       # -- Maximum connection lifetime in seconds
       # maxConnectionLifeTime: 1800.0
+      # -- Use TLS (TCPS) for the database connection (Oracle only, e.g. Autonomous Database)
+      # dbUseTLS: false
+      # -- Truststore (JKS or PKCS12) used to verify MI management API certificates.
+      #    Mount the file into the pod yourself. Only used while artifactsApiAllowInsecureTLS is false.
+      # artifactsApiTrustStorePath: "../conf/security/mi-truststore.p12"
+      # -- Truststore password. When secureVault.enabled=true, set secrets.artifactsApiTrustStorePassword instead.
+      # artifactsApiTrustStorePassword: ""
     # OpenSearch configuration
     # opensearch:
     #   url: "https://localhost:9200"
@@ -342,7 +359,7 @@ wso2:
       # clientId: ""
       # -- SSO client secret
       # clientSecret: ""
-      # -- SSO redirect URI
+      # -- SSO redirect URI (ICP 2.1.0 serves the callback at /sso/callback, e.g. https://<hostname>/sso/callback)
       # redirectUri: ""
       # -- SSO username claim
       # usernameClaim: "email"
@@ -351,6 +368,15 @@ wso2:
       #   - "openid"
       #   - "email"
       #   - "profile"
+      # -- Allow only SSO login (turns off username/password login). Needs adminClaim and adminValues.
+      # passwordLoginDisabled: false
+      # -- IdP claim that marks ICP super admins (required when passwordLoginDisabled is true)
+      # adminClaim: "groups"
+      # -- Claim values that grant super admin (required when passwordLoginDisabled is true)
+      # adminValues:
+      #   - "icp-platform-admins"
+      # -- Manage group membership from IdP claims. Needs passwordLoginDisabled: true.
+      # federatedAccessControlEnabled: false
     # Secure vault configuration
     secureVault:
       # -- Enable/Disable secure vault
@@ -362,3 +388,4 @@ wso2:
       #   secDbPassword: ""
       #   ssoClientSecret: ""
       #   opensearchPassword: ""
+      #   artifactsApiTrustStorePassword: ""

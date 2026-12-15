@@ -135,8 +135,11 @@ spec:
               protocol: TCP
             {{- end }}
           env:
-            - name: JAVA_MEM_OPTS
+            # icp.sh (2.1.0+) appends JAVA_OPTS to the JVM flags. Set JAVA_OPTS in envs to replace these heap flags.
+            {{- if not (hasKey (.Values.wso2.deployment.envs | default dict) "JAVA_OPTS") }}
+            - name: JAVA_OPTS
               value: "-Xms{{ .Values.wso2.deployment.resources.jvm.memory.xms }} -Xmx{{ .Values.wso2.deployment.resources.jvm.memory.xmx }}"
+            {{- end }}
           {{- if .Values.wso2.deployment.envs }}
             {{- range $key, $val := .Values.wso2.deployment.envs }}
             - name: {{ $key }}

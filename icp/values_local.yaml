@@ -76,7 +76,7 @@ wso2:
       cookieName: "ICP_AFFINITY"
       cookieTTL: "3600s"
   
- # Integration Control Plane (ICP) 2.0 product configurations
+ # Integration Control Plane (ICP) 2.1 product configurations
   config:
     # -- ICP server port
     serverPort: 9446
@@ -134,7 +134,7 @@ wso2:
     # -- Hostname of the Micro Integrator deployment
     hostname: "icp.wso2.com"
     # -- Build version of the Micro Integrator
-    BuildVersion: "2.0.0"
+    BuildVersion: "2.1.0"
     # -- K8s secret name which contains JKS files
     JKSSecretName: ""
     # -- imagePullSecrets for private docker registry
@@ -145,7 +145,7 @@ wso2:
       # -- Container image digest
       digest: ""
       # -- Container image tag
-      tag: "2.0.0"
+      tag: "2.1.0"
       # -- Container image pull policy. Refer (https://kubernetes.io/docs/concepts/containers/images/#updating-images)
       pullPolicy: IfNotPresent
 
