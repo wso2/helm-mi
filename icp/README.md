@@ -1,6 +1,6 @@
-# Helm chart for the deployment of WSO2 Integration Control Plane (ICP) - v2.0.0
+# Helm chart for the deployment of WSO2 Integration Control Plane (ICP) - v2.1.0
 
-This module contains the Helm resources required to deploy WSO2 Integration Control Plane (ICP) v2.0.0 in a Kubernetes environment.
+This module contains the Helm resources required to deploy WSO2 Integration Control Plane (ICP) v2.1.0 in a Kubernetes environment.
 
 ## Prerequisites
 
@@ -108,6 +108,19 @@ The [values.yaml](values.yaml) file contains the basic required parameters to de
 The [values_full.yaml](./values_full.yaml) file contains all the parameterize configurations. You may refer [CONFIG](./CONFIG.md) for full chart configurations.
 
 The [EXAMPLES](./EXAMPLES.md) file contains sample configurations which can be used as values for the Helm chart.
+
+### JVM options
+
+The chart passes the heap size from `wso2.deployment.resources.jvm.memory` (`xms`, `xmx`) to ICP through the `JAVA_OPTS` environment variable.
+
+If you set `JAVA_OPTS` yourself in `wso2.deployment.envs`, your value replaces these heap flags completely. Include `-Xms` and `-Xmx` in it, or the JVM uses its own defaults. For example:
+
+```yaml
+wso2:
+  deployment:
+    envs:
+      JAVA_OPTS: "-Xms512m -Xmx1024m -Dmy.property=value"
+```
 
 ## Contributing
 

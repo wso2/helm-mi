@@ -162,11 +162,13 @@ wso2:
 
 ```bash
 kubectl exec -n <namespace> deployment/<icp-deployment-name> -- \
-  keytool -export -noprompt -alias wso2carbon \
-    -keystore /home/wso2carbon/wso2-integration-control-plane-2.0.0/conf/security/wso2carbon.jks \
-    -storepass wso2carbon -rfc \
+  sh -c 'keytool -export -noprompt -alias wso2carbon \
+    -keystore "$WSO2_SERVER_HOME/conf/security/wso2carbon.jks" \
+    -storepass wso2carbon -rfc' \
   > icp.crt
 ```
+
+> **Note:** `$WSO2_SERVER_HOME` is set by the ICP image (for example `/home/wso2carbon/wso2-integration-control-plane-2.1.0`), so this command finds the default keystore for any ICP version. If you mounted your own keystore with `wso2.deployment.JKSSecretName`, the chart mounts it at `/home/wso2carbon/wso2-integration-control-plane-<BuildVersion>/conf/security/<keyStore.fileName>`. Use that file, with its own alias and password, instead. `BuildVersion` must match the image version for the mount to be used.
 
 **Step 2 — Create a Kubernetes secret with the certificate:**
 
