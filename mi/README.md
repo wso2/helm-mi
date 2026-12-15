@@ -163,10 +163,12 @@ wso2:
 ```bash
 kubectl exec -n <namespace> deployment/<icp-deployment-name> -- \
   keytool -export -noprompt -alias wso2carbon \
-    -keystore /home/wso2carbon/wso2-integration-control-plane-2.0.0/conf/security/wso2carbon.jks \
+    -keystore /home/wso2carbon/wso2-integration-control-plane-2.1.0/conf/security/wso2carbon.jks \
     -storepass wso2carbon -rfc \
   > icp.crt
 ```
+
+> **Note:** The path contains the ICP version. If you set a different `wso2.deployment.BuildVersion` in the ICP chart, change `2.1.0` in the path to match.
 
 **Step 2 — Create a Kubernetes secret with the certificate:**
 

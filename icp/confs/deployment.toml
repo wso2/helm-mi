@@ -328,12 +328,10 @@ dbUseTLS = {{ .Values.wso2.config.storage.dbUseTLS }}
 {{- if .Values.wso2.config.storage.artifactsApiTrustStorePath }}
 artifactsApiTrustStorePath = {{ .Values.wso2.config.storage.artifactsApiTrustStorePath | quote }}
 {{- end }}
-{{- if .Values.wso2.config.storage.artifactsApiTrustStorePassword }}
-{{- if .Values.wso2.config.secureVault.enabled }}
+{{- if and .Values.wso2.config.secureVault.enabled .Values.wso2.config.secureVault.secrets .Values.wso2.config.secureVault.secrets.artifactsApiTrustStorePassword }}
 artifactsApiTrustStorePassword = "$secret{artifactsApiTrustStorePassword}"
-{{- else }}
+{{- else if .Values.wso2.config.storage.artifactsApiTrustStorePassword }}
 artifactsApiTrustStorePassword = {{ .Values.wso2.config.storage.artifactsApiTrustStorePassword | quote }}
-{{- end }}
 {{- end }}
 {{- end }}
 # ICP reads artifactsApiAllowInsecureTLS both at the top level and here; keep the two in step.
