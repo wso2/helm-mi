@@ -74,6 +74,9 @@ credentialsDbName = {{ .Values.wso2.config.credentialsDb.dbName | quote }}
 {{- if .Values.wso2.config.credentialsDb.dbUser }}
 credentialsDbUser = {{ .Values.wso2.config.credentialsDb.dbUser | quote }}
 {{- end }}
+{{- if .Values.wso2.config.credentialsDb.dbUseTLS }}
+credentialsDbUseTLS = {{ .Values.wso2.config.credentialsDb.dbUseTLS }}
+{{- end }}
 {{- if .Values.wso2.config.credentialsDb.dbPassword }}
 {{- if .Values.wso2.config.secureVault.enabled }}
 credentialsDbPassword = "$secret{secCredsDbPassword}"
@@ -277,7 +280,9 @@ corsAllowedOrigins = [
 # MI ARTIFACTS API CONFIGURATION
 # =============================================================================
 {{- if .Values.wso2.config.artifactsApiAllowInsecureTLS }}
-artifactsApiAllowInsecureTLS = {{ .Values.wso2.config.artifactsApiAllowInsecureTLS }}
+artifactsApiAllowInsecureTLS = true
+{{- else if (.Values.wso2.config.storage | default dict).artifactsApiTrustStorePath }}
+artifactsApiAllowInsecureTLS = false
 {{- end }}
 
 # =============================================================================
@@ -328,15 +333,21 @@ dbUseTLS = {{ .Values.wso2.config.storage.dbUseTLS }}
 {{- if .Values.wso2.config.storage.artifactsApiTrustStorePath }}
 artifactsApiTrustStorePath = {{ .Values.wso2.config.storage.artifactsApiTrustStorePath | quote }}
 {{- end }}
-{{- if and .Values.wso2.config.secureVault.enabled .Values.wso2.config.secureVault.secrets .Values.wso2.config.secureVault.secrets.artifactsApiTrustStorePassword }}
+{{- if .Values.wso2.config.secureVault.enabled }}
+{{- if and .Values.wso2.config.secureVault.secrets .Values.wso2.config.secureVault.secrets.artifactsApiTrustStorePassword }}
 artifactsApiTrustStorePassword = "$secret{artifactsApiTrustStorePassword}"
+{{- end }}
 {{- else if .Values.wso2.config.storage.artifactsApiTrustStorePassword }}
 artifactsApiTrustStorePassword = {{ .Values.wso2.config.storage.artifactsApiTrustStorePassword | quote }}
 {{- end }}
 {{- end }}
 # ICP reads artifactsApiAllowInsecureTLS both at the top level and here; keep the two in step.
+# ICP defaults it to true, which skips certificate checks and ignores the truststore. So when a
+# truststore is set, write false unless the user asked for insecure TLS.
 {{- if .Values.wso2.config.artifactsApiAllowInsecureTLS }}
-artifactsApiAllowInsecureTLS = {{ .Values.wso2.config.artifactsApiAllowInsecureTLS }}
+artifactsApiAllowInsecureTLS = true
+{{- else if (.Values.wso2.config.storage | default dict).artifactsApiTrustStorePath }}
+artifactsApiAllowInsecureTLS = false
 {{- end }}
 
 
@@ -350,9 +361,11 @@ console = false
 # =============================================================================
 # ENCRYPTED SECRETS CONFIGURATION
 # =============================================================================
-# ICP 2.1.0 reads every "$secret{alias}" value, from all sections, from this one top-level
-# [secrets] table. It must stay at the end of the file: any key written after a table header
-# belongs to that table. ICP fails to start if [icp_server.secrets] is also present.
+# Holds every value referenced as "$secret{alias}" in any section. ICP treats this top-level
+# [secrets] table and [icp_server.secrets] as the same thing; [secrets] is the form ICP 2.1.0
+# documents and the one its cipher tool encrypts. Do not add both: ICP then refuses to start.
+# Keep it at the end of the file. In TOML every key after a table header belongs to that table,
+# so a secrets table in the middle would swallow the settings that follow it.
 {{- if and .Values.wso2.config.secureVault.enabled .Values.wso2.config.secureVault.secrets }}
 [secrets]
 {{- range $alias, $value := .Values.wso2.config.secureVault.secrets }}

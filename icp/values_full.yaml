@@ -309,6 +309,8 @@ wso2:
       # dbUser: "icp_user"
       # -- Credentials database password
       # dbPassword: "icp_password"
+      # -- Use TLS (TCPS) for the credentials database connection (Oracle only)
+      # dbUseTLS: false
     # Primary database / storage configuration
     storage:
       # -- Heartbeat timeout in seconds
@@ -334,9 +336,12 @@ wso2:
       # -- Use TLS (TCPS) for the database connection (Oracle only, e.g. Autonomous Database)
       # dbUseTLS: false
       # -- Truststore (JKS or PKCS12) used to verify MI management API certificates.
-      #    Mount the file into the pod yourself. Only used while artifactsApiAllowInsecureTLS is false.
+      #    Mount the file into the pod yourself. When this is set, the chart writes
+      #    artifactsApiAllowInsecureTLS = false so ICP checks certificates against this truststore,
+      #    unless artifactsApiAllowInsecureTLS is set to true.
       # artifactsApiTrustStorePath: "../conf/security/mi-truststore.p12"
-      # -- Truststore password. When secureVault.enabled=true, set secrets.artifactsApiTrustStorePassword instead.
+      # -- Truststore password. Used only when secureVault.enabled=false. With secure vault, set
+      #    secureVault.secrets.artifactsApiTrustStorePassword instead; this value is then ignored.
       # artifactsApiTrustStorePassword: ""
     # OpenSearch configuration
     # opensearch:

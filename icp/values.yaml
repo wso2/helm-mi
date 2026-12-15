@@ -184,9 +184,12 @@ wso2:
       # -- Use TLS (TCPS) for the database connection (Oracle only, e.g. Autonomous Database)
       # dbUseTLS: false
       # -- Truststore (JKS or PKCS12) used to verify MI management API certificates.
-      #    Mount the file into the pod yourself. Only used while artifactsApiAllowInsecureTLS is false.
+      #    Mount the file into the pod yourself. When this is set, the chart writes
+      #    artifactsApiAllowInsecureTLS = false so ICP checks certificates against this truststore,
+      #    unless artifactsApiAllowInsecureTLS is set to true.
       # artifactsApiTrustStorePath: "../conf/security/mi-truststore.p12"
-      # -- Truststore password. When secureVault.enabled=true, set secrets.artifactsApiTrustStorePassword instead.
+      # -- Truststore password. Used only when secureVault.enabled=false. With secure vault, set
+      #    secureVault.secrets.artifactsApiTrustStorePassword instead; this value is then ignored.
       # artifactsApiTrustStorePassword: ""
     # SSO (OIDC) configuration
     sso:
@@ -206,8 +209,10 @@ wso2:
       # allowInsecureTLS: false
       # -- OIDC client ID registered with the identity provider
       # clientId: ""
-      # -- OIDC client secret. When secureVault.enabled=true this value is written
-      #    into the [secrets] table as ssoClientSecret and referenced via $secret{ssoClientSecret}.
+      # -- OIDC client secret. Must be non-empty for ssoClientSecret to be written at all.
+      #    When secureVault.enabled=true, this value is not used: the chart writes
+      #    ssoClientSecret = "$secret{ssoClientSecret}" instead, so put the encrypted value in
+      #    secureVault.secrets.ssoClientSecret. Any non-empty placeholder works here.
       # clientSecret: ""
       # -- Redirect URI registered with the identity provider (must match exactly)
       # redirectUri: "https://icp.wso2.com/sso/callback"
