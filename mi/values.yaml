@@ -59,6 +59,21 @@ wso2:
     username: ""
     # -- WSO2 subscription password
     password: ""
+  # -- OpenShift-specific configurations
+  # -- Set openshift.enabled=true to deploy OpenShift Routes instead of Ingress.
+  openshift:
+    enabled: false
+    route:
+      tls:
+        # -- TLS termination type: reencrypt (recommended), edge, or passthrough
+        # -- passthrough is not supported (OpenShift allows no paths on passthrough Routes)
+        termination: "reencrypt"
+        # -- Insecure traffic policy (None, Allow, Redirect)
+        insecureEdgeTerminationPolicy: "Redirect"
+        # -- PEM CA the router uses to verify the MI pod certificate (reencrypt only).
+        # Default: ca.crt from the JKSSecretName secret, else the bundled confs/backend-ca.crt.
+        # Set it when the secret is created after install, or for helm template / GitOps (no lookup).
+        destinationCACertificate: ""
   ingress:
     # -- Enable Ingress for MI
     enabled: false
@@ -145,6 +160,9 @@ wso2:
     #   # -- Name of the Kubernetes secret containing ICP's CA certificate (key: ca.crt).
     #   # Required for production TLS trust. Create with: kubectl create secret generic <name> --from-file=ca.crt=icp.crt
     #   # caCertSecretName: ""
+    #   # -- URL that ICP uses to call this MI's management API (log files, loggers, users, artifact control).
+    #   # Scheme, host and port only. Use "https://$env{POD_IP}:9164" so that ICP calls each pod directly.
+    #   # managementUrl: "https://$env{POD_IP}:9164"
     secureVault:
       # -- Enable/Disable secure vault
       enabled: false
@@ -196,7 +214,7 @@ wso2:
     # -- Hostname of the Micro Integrator deployment
     hostname: "mi.wso2.com"
     # -- Build version of the Micro Integrator
-    BuildVersion: "4.5.0"
+    BuildVersion: "4.7.0"
     # -- K8s secret name which contains JKS files
     JKSSecretName: ""
     # -- imagePullSecrets for private docker registry
@@ -207,7 +225,7 @@ wso2:
       # -- Container image digest
       digest: ""
       # -- Container image tag
-      tag: "4.6.0"
+      tag: "4.7.0"
       # -- Container image pull policy. Refer (https://kubernetes.io/docs/concepts/containers/images/#updating-images)
       pullPolicy: IfNotPresent
 
