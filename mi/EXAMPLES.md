@@ -270,6 +270,109 @@ helm upgrade --install csi-secrets-store secrets-store-csi-driver/secrets-store-
 kubectl apply -f https://raw.githubusercontent.com/GoogleCloudPlatform/secrets-store-csi-driver-provider-gcp/main/deploy/provider-gcp-plugin.yaml
 ```
 
+### Red Hat OpenShift
+
+On OpenShift, MI is exposed with OpenShift Routes instead of Ingress or Gateway API. Set `wso2.openshift.enabled` to `true` and turn off Gateway API, as follows,
+
+```yaml
+wso2:
+  openshift:
+    enabled: true
+    route:
+      tls:
+        # -- Only reencrypt is supported (MI serves HTTPS only).
+        termination: "reencrypt"
+        insecureEdgeTerminationPolicy: "Redirect"
+  ingress:
+    enabled: false
+  gatewayAPI:
+    # -- OpenShift does not support BackendTLSPolicy. Use Routes instead.
+    enabled: false
+  deployment:
+    hostname: "mi.<apps_domain>"
+    securityContext:
+      # -- OpenShift uses SELinux, not AppArmor
+      apparmor: false
+```
+
+This creates two Routes on `hostname`: `/` (port 8253) and `/management` (port 9164). To find `<apps_domain>`, run `oc get ingresses.config/cluster -o jsonpath='{.spec.domain}'`.
+
+The MI image runs as UID 10802, and many of its files belong to group `wso2`. By default, OpenShift runs pods with the `restricted-v2` SCC, which gives a random UID in group `0`. That UID cannot write to the MI files, and MI fails at startup with `Permission denied`. Use one of these options.
+
+**Option A: allow UID 10802.** Keep the image as it is. Grant the `nonroot-v2` SCC in the namespace before you install the chart (needs cluster-admin):
+
+```
+oc adm policy add-scc-to-user nonroot-v2 -z default -n <NAMESPACE>
+```
+
+**Option B: run with a random UID (`restricted-v2`).** Give group `0` access to the MI files in a last image layer. Do not add these lines to the `Dockerfile` of your integration project: the MI build adds its own configuration files after that `Dockerfile`, so those files would still belong to group `wso2`. Use a separate `Dockerfile` that starts from the image you built:
+
+```Dockerfile
+FROM <INTEGRATION_IMAGE>:<TAG>
+
+USER root
+RUN chgrp -R 0 /home/wso2carbon && chmod -R g=u /home/wso2carbon
+USER 10802
+```
+
+```
+docker build -t <INTEGRATION_IMAGE>:<TAG>-ocp .
+```
+
+Then let OpenShift choose the UID and GID:
+
+```yaml
+wso2:
+  deployment:
+    securityContext:
+      enableRunAsUser: false
+      enableRunAsGroup: false
+```
+
+To use the OpenShift internal registry, push the image through the registry route (a cluster administrator must expose it) and pull it inside the cluster from the registry Service. `<IMAGE_TAG>` is the image you deploy: `<TAG>` for option A, or `<TAG>-ocp` for option B.
+
+```
+REGISTRY=$(oc get route default-route -n openshift-image-registry -o jsonpath='{.spec.host}')
+oc whoami -t | docker login -u $(oc whoami) --password-stdin $REGISTRY
+docker tag <INTEGRATION_IMAGE>:<IMAGE_TAG> $REGISTRY/<NAMESPACE>/<INTEGRATION_IMAGE>:<IMAGE_TAG>
+docker push $REGISTRY/<NAMESPACE>/<INTEGRATION_IMAGE>:<IMAGE_TAG>
+```
+
+```yaml
+containerRegistry: "image-registry.openshift-image-registry.svc:5000"
+wso2:
+  deployment:
+    image:
+      repository: "<NAMESPACE>/<INTEGRATION_IMAGE>"
+      tag: "<IMAGE_TAG>"
+```
+
+Use a new tag for every build: with `pullPolicy: IfNotPresent`, a reused tag can leave nodes running the old image. On Azure Red Hat OpenShift, `docker push` through the registry route can fail with `denied:`, because the registry redirects uploads to Azure storage. Set `spec.disableRedirect: true` on `configs.imageregistry.operator.openshift.io/cluster` while you push.
+
+With `reencrypt`, the router checks the MI pod certificate against a CA. By default the chart uses the bundled `confs/backend-ca.crt`, which matches the default MI keystore. If you use your own keystore (`wso2.deployment.JKSSecretName`), give the CA in one of these ways:
+
+* Add a `ca.crt` key to the `JKSSecretName` secret. Create the secret before you install the chart.
+* Set the CA directly. This also works with `helm template` and GitOps tools.
+
+```
+helm install <RELEASE_NAME> <HELM_HOME>/mi -n <NAMESPACE> --set-file wso2.openshift.route.tls.destinationCACertificate=<PATH_TO_MI_CA_CRT>
+```
+
+To connect MI to ICP running in the same namespace, set `managementUrl` so that ICP calls each MI pod directly instead of `hostname`. See [Connecting MI to the Integration Control Plane (ICP)](./README.md#connecting-mi-to-the-integration-control-plane-icp) for the other values.
+
+```yaml
+wso2:
+  config:
+    icp:
+      enabled: true
+      environment: "<ICP_ENVIRONMENT>"
+      project: "<ICP_PROJECT>"
+      integration: "<ICP_INTEGRATION>"
+      secret: "<ICP_SECRET>"
+      icpUrl: "https://cloud-icp:9445"
+      managementUrl: "https://$env{POD_IP}:9164"
+```
+
 ## MI User store configurations
 
 By default the file-based user store will be enabled. The following sample configuration shows how to use a RDBMS user store. It is recommended to include the JDBC driver in your Docker image so that MI can connect to the databases without any issues. If you are not adding the driver to the image itself, you might have to modify the helm charts and mount the driver to the deplyoments.
