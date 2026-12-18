@@ -280,6 +280,9 @@ ssl_verify = {{ .Values.wso2.config.icp.sslVerify }}
 {{- if .Values.wso2.config.icp.heartbeatInterval }}
 heartbeat_interval = {{ .Values.wso2.config.icp.heartbeatInterval }}
 {{- end }}
+{{- if .Values.wso2.config.icp.managementUrl }}
+management_url = {{ .Values.wso2.config.icp.managementUrl | quote }}
+{{- end }}
 {{- end }}
 
 {{ if .Values.wso2.config.serviceCatalog }}

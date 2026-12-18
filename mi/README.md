@@ -117,6 +117,8 @@ wso2:
 
 **`icpUrl`** — The HTTPS URL of the ICP management API (port `9445`). This URL must be reachable from within the MI pods.
 
+**`managementUrl`** — The URL that ICP uses to call MI's management API (log files, loggers, users, artifact control). Give scheme, host and port only, without a path. Use `https://$env{POD_IP}:9164` so that ICP calls each MI pod directly (the chart sets the `POD_IP` environment variable). If it is not set, MI sends `wso2.deployment.hostname` with port `9164`, which ICP usually cannot reach through an Ingress or Route.
+
 - **ICP deployed in the same Kubernetes cluster** — Use the Kubernetes service DNS name:
 
     ```
@@ -190,6 +192,8 @@ wso2:
 The chart mounts that secret into the MI pod and imports the certificate into MI's truststore at startup. If `caCertSecretName` is not set, no cert is mounted and SSL will fail unless you set `sslVerify: false`.
 
 > **Note:** If you use a custom JKS via `wso2.deployment.JKSSecretName`, ensure the truststore password in `wso2.config.trustStore.primary.password` matches your JKS password.
+>
+> **Note:** With `wso2.deployment.JKSSecretName`, the truststore is mounted read-only from that secret, so `caCertSecretName` cannot import ICP's certificate. Add ICP's certificate to `client-truststore.jks` before you create the secret.
 
 ## Helm chart configurations
 
