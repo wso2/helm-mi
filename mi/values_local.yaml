@@ -130,6 +130,9 @@ wso2:
       icpUrl: "https://cloud-icp:9445"
       # -- Set to false for local dev with self-signed ICP certificate. Never use in production.
       sslVerify: false
+      # -- URL that ICP uses to call this MI's management API (log files, loggers, users, artifact control).
+      # Scheme, host and port only. Use "https://$env{POD_IP}:9164" so that ICP calls each pod directly.
+      managementUrl: "https://$env{POD_IP}:9164"
   deployment:
     securityContext:
       # -- Enable/Disable AppArmor (https://kubernetes.io/docs/tutorials/security/apparmor/)
@@ -151,7 +154,7 @@ wso2:
     # -- Hostname of the Micro Integrator deployment
     hostname: "mi.wso2.com"
     # -- Build version of the Micro Integrator
-    BuildVersion: "4.6.0"
+    BuildVersion: "4.7.0"
     # -- K8s secret name which contains JKS files
     JKSSecretName: ""
     # -- imagePullSecrets for private docker registry
@@ -162,7 +165,7 @@ wso2:
       # -- Container image digest
       digest: ""
       # -- Container image tag
-      tag: "4.6.0"
+      tag: "4.7.0"
       # -- Container image pull policy. Refer (https://kubernetes.io/docs/concepts/containers/images/#updating-images)
       pullPolicy: IfNotPresent
 

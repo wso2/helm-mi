@@ -380,15 +380,19 @@ Validate the deployment and access the applications using the CSP's load balance
 
 * [Amazon Elastic Kubernetes Service (EKS)](https://aws.amazon.com/eks/)
 
-    Refer [EKS Configs](./EXAMPLES.md#amazon-elastic-kubernetes-service-eks) section to configure the required parameters to run MI in EKS.
+    Refer [MI EKS Configs](./mi/EXAMPLES.md#amazon-elastic-kubernetes-service-eks) and [ICP EKS Configs](./icp/EXAMPLES.md#amazon-elastic-kubernetes-service-eks) sections to configure the required parameters to run MI and ICP in EKS.
 
 * [Azure Kubernetes Service (AKS)](https://azure.microsoft.com/en-us/services/kubernetes-service/)
 
-    Refer [AKS Configs](./EXAMPLES.md#azure-kubernetes-service-aks) section to configure the required parameters to run MI in AKS.
+    Refer [MI AKS Configs](./mi/EXAMPLES.md#azure-kubernetes-service-aks) and [ICP AKS Configs](./icp/EXAMPLES.md#azure-kubernetes-service-aks) sections to configure the required parameters to run MI and ICP in AKS.
 
 * [Google Kubernetes Engine (GKE)](https://cloud.google.com/kubernetes-engine)
 
-    Refer [GKE Configs](./EXAMPLES.md#google-kubernetes-engine-gke) section to configure the required parameters to run MI in GKE.
+    Refer [MI GKE Configs](./mi/EXAMPLES.md#google-kubernetes-engine-gke) section to configure the required parameters to run MI in GKE.
+
+* [Red Hat OpenShift](https://www.redhat.com/en/technologies/cloud-computing/openshift)
+
+    Refer [MI OpenShift Configs](./mi/EXAMPLES.md#red-hat-openshift) section to configure the required parameters to run MI in OpenShift.
 
 ---
 

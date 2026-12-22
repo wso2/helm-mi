@@ -99,6 +99,22 @@ wso2:
     username: ""
     # -- WSO2 subscription password
     password: ""
+  # -- OpenShift-specific configurations
+  # -- Set openshift.enabled=true to deploy OpenShift Routes instead of Ingress.
+  # -- Also set gatewayAPI.enabled=false; the install fails if both are enabled.
+  openshift:
+    enabled: false
+    route:
+      tls:
+        # -- TLS termination type. Only reencrypt is supported: MI serves HTTPS only, so edge fails,
+        # -- and OpenShift allows no paths on passthrough Routes.
+        termination: "reencrypt"
+        # -- Insecure traffic policy (None, Allow, Redirect)
+        insecureEdgeTerminationPolicy: "Redirect"
+        # -- PEM CA the router uses to verify the MI pod certificate (reencrypt only).
+        # Default: ca.crt from the JKSSecretName secret, else the bundled confs/backend-ca.crt.
+        # Set it when the secret is created after install, or for helm template / GitOps (no lookup).
+        destinationCACertificate: ""
   ingress:
     # -- Enable Ingress for MI
     enabled: false
@@ -289,6 +305,9 @@ wso2:
       # caCertSecretName: ""
       # -- Seconds between heartbeats sent from MI to ICP. Defaults to 10.
       # heartbeatInterval: 10
+      # -- URL that ICP uses to call this MI's management API (log files, loggers, users, artifact control).
+      # Scheme, host and port only. Use "https://$env{POD_IP}:9164" so that ICP calls each pod directly.
+      # managementUrl: "https://$env{POD_IP}:9164"
     # -- Required if you want the Micro Integrator to publish integation services to the Service Catalog in the API Publisher (https://apim.docs.wso2.com/en/4.1.0/tutorials/integration-tutorials/service-catalog-tutorial/#step-3-configure-the-micro-integrator)
     serviceCatalog:
       # -- Enable/Disable service catalog
@@ -691,7 +710,7 @@ wso2:
     # -- Hostname of the Micro Integrator deployment
     hostname: ""
     # -- Build version of the Micro Integrator
-    BuildVersion: "4.6.0"
+    BuildVersion: "4.7.0"
     # -- K8s secret name which contains JKS files
     JKSSecretName: ""
     # -- imagePullSecrets for private docker registry
