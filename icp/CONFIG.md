@@ -1,6 +1,6 @@
 # wso2-integration-control-plane
 
-![Version: 2.0.0-0](https://img.shields.io/badge/Version-2.0.0--0-informational?style=flat-square) ![AppVersion: 2.0.0](https://img.shields.io/badge/AppVersion-2.0.0-informational?style=flat-square)
+![Version: 2.1.0-0](https://img.shields.io/badge/Version-2.1.0--0-informational?style=flat-square) ![AppVersion: 2.1.0](https://img.shields.io/badge/AppVersion-2.1.0-informational?style=flat-square)
 
 A Helm chart for the deployment of WSO2 Integration Control Plane (ICP)
 
@@ -40,7 +40,7 @@ A Helm chart for the deployment of WSO2 Integration Control Plane (ICP)
 | wso2.config.serverPort | int | `9445` | ICP server port |
 | wso2.config.sso.enabled | bool | `false` | Enable/Disable SSO authentication |
 | wso2.config.storage | object | `{}` |  |
-| wso2.deployment.BuildVersion | string | `"2.0.0"` | Build version of the ICP |
+| wso2.deployment.BuildVersion | string | `"2.1.0"` | Build version of the ICP |
 | wso2.deployment.JKSSecretName | string | `""` | K8s secret name which contains JKS files |
 | wso2.deployment.configMaps | object | `{"entryPoint":{"defaultMode":"0407"}}` | Set UNIX permissions over the startup scripts |
 | wso2.deployment.cpuUtilizationPercentage | int | `75` | Average CPU utilization percentage for HPA |
@@ -49,7 +49,7 @@ A Helm chart for the deployment of WSO2 Integration Control Plane (ICP)
 | wso2.deployment.image.digest | string | `""` | Container image digest |
 | wso2.deployment.image.pullPolicy | string | `"IfNotPresent"` | Container image pull policy. Refer (https://kubernetes.io/docs/concepts/containers/images/#updating-images) |
 | wso2.deployment.image.repository | string | `"wso2-integration-control-plane"` | Container image repository name |
-| wso2.deployment.image.tag | string | `"2.0.0"` | Container image tag |
+| wso2.deployment.image.tag | string | `"2.1.0"` | Container image tag |
 | wso2.deployment.imagePullSecrets | string | `""` | imagePullSecrets for private docker registry |
 | wso2.deployment.maxReplicas | int | `2` | Max replica count for HPA (https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/) |
 | wso2.deployment.memoryUtilizationPercentage | int | `75` | Average memory utilization percentage for HPA |

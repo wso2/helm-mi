@@ -20,6 +20,12 @@ schedulerIntervalSeconds = {{ .Values.wso2.config.schedulerIntervalSeconds }}
 {{- if .Values.wso2.config.refreshTokenCleanupIntervalSeconds }}
 refreshTokenCleanupIntervalSeconds = {{ .Values.wso2.config.refreshTokenCleanupIntervalSeconds }}
 {{- end }}
+{{- if .Values.wso2.config.workflowSweepIntervalSeconds }}
+workflowSweepIntervalSeconds = {{ .Values.wso2.config.workflowSweepIntervalSeconds }}
+{{- end }}
+{{- if hasKey .Values.wso2.config "miTunnelEnabled" }}
+miTunnelEnabled = {{ .Values.wso2.config.miTunnelEnabled }}
+{{- end }}
 
 # =============================================================================
 # LOGGING CONFIGURATION
@@ -28,6 +34,9 @@ refreshTokenCleanupIntervalSeconds = {{ .Values.wso2.config.refreshTokenCleanupI
 logLevel = {{ .Values.wso2.config.logLevel | quote }}
 {{- end }}
 enableAuditLogging = {{ .Values.wso2.config.enableAuditLogging | default false }}
+{{- if hasKey .Values.wso2.config "auditLogFilePath" }}
+auditLogFilePath = {{ .Values.wso2.config.auditLogFilePath | quote }}
+{{- end }}
 enableMetrics = {{ .Values.wso2.config.enableMetrics | default false }}
 
 # =============================================================================
@@ -64,6 +73,9 @@ credentialsDbName = {{ .Values.wso2.config.credentialsDb.dbName | quote }}
 {{- end }}
 {{- if .Values.wso2.config.credentialsDb.dbUser }}
 credentialsDbUser = {{ .Values.wso2.config.credentialsDb.dbUser | quote }}
+{{- end }}
+{{- if .Values.wso2.config.credentialsDb.dbUseTLS }}
+credentialsDbUseTLS = {{ .Values.wso2.config.credentialsDb.dbUseTLS }}
 {{- end }}
 {{- if .Values.wso2.config.credentialsDb.dbPassword }}
 {{- if .Values.wso2.config.secureVault.enabled }}
@@ -161,36 +173,6 @@ ldapTrustStorePassword = {{ .Values.wso2.config.ldap.trustStorePassword | quote 
 {{- end }}
 
 # =============================================================================
-# ENCRYPTED SECRETS CONFIGURATION
-# =============================================================================
-{{- if .Values.wso2.config.secureVault.enabled }}
-[icp_server.secrets]
-{{- if .Values.wso2.config.secureVault.secrets }}
-{{- if .Values.wso2.config.secureVault.secrets.secretJWTsecret }}
-secretJWTsecret = {{ .Values.wso2.config.secureVault.secrets.secretJWTsecret | quote }}
-{{- end }}
-{{- if .Values.wso2.config.secureVault.secrets.secCredsDbPassword }}
-secCredsDbPassword = {{ .Values.wso2.config.secureVault.secrets.secCredsDbPassword | quote }}
-{{- end }}
-{{- if .Values.wso2.config.secureVault.secrets.secDbPassword }}
-secDbPassword = {{ .Values.wso2.config.secureVault.secrets.secDbPassword | quote }}
-{{- end }}
-{{- end }}
-{{- if and (.Values.wso2.config.sso) (.Values.wso2.config.sso.enabled) (.Values.wso2.config.secureVault.secrets.ssoClientSecret) }}
-ssoClientSecret = {{ .Values.wso2.config.secureVault.secrets.ssoClientSecret | quote }}
-{{- end }}
-{{- if and (.Values.wso2.config.ldap) (.Values.wso2.config.secureVault.secrets.ldapConnectionPassword) }}
-ldapConnectionPassword = {{ .Values.wso2.config.secureVault.secrets.ldapConnectionPassword | quote }}
-{{- end }}
-{{- if and (.Values.wso2.config.ldap) (.Values.wso2.config.secureVault.secrets.ldapTrustStorePassword) }}
-ldapTrustStorePassword = {{ .Values.wso2.config.secureVault.secrets.ldapTrustStorePassword | quote }}
-{{- end }}
-{{- if and (.Values.wso2.config.opensearch) (.Values.wso2.config.secureVault.secrets.opensearchPassword) }}
-opensearchPassword = {{ .Values.wso2.config.secureVault.secrets.opensearchPassword | quote }}
-{{- end }}
-{{- end }}
-
-# =============================================================================
 # SSO (OIDC) CONFIGURATION
 # =============================================================================
 {{- if and (.Values.wso2.config.sso) (.Values.wso2.config.sso.enabled) }}
@@ -236,6 +218,22 @@ ssoScopes = [
 {{- if .Values.wso2.config.sso.allowInsecureTLS }}
 ssoAllowInsecureTLS = {{ .Values.wso2.config.sso.allowInsecureTLS }}
 {{- end }}
+{{- if .Values.wso2.config.sso.passwordLoginDisabled }}
+passwordLoginDisabled = true
+{{- end }}
+{{- if .Values.wso2.config.sso.adminClaim }}
+ssoAdminClaim = {{ .Values.wso2.config.sso.adminClaim | quote }}
+{{- end }}
+{{- if .Values.wso2.config.sso.adminValues }}
+ssoAdminValues = [
+    {{- range .Values.wso2.config.sso.adminValues }}
+    {{ . | quote }},
+    {{- end }}
+]
+{{- end }}
+{{- if .Values.wso2.config.sso.federatedAccessControlEnabled }}
+federatedAccessControlEnabled = true
+{{- end }}
 {{- end }}
 
 # =============================================================================
@@ -269,12 +267,22 @@ opensearchPassword = {{ .Values.wso2.config.opensearch.password | quote }}
 {{- if .Values.wso2.deployment.hostname }}
 publicBaseUrl = "https://{{ .Values.wso2.deployment.hostname }}"
 {{- end }}
+# The CORS allowlist defaults to publicBaseUrl; set corsAllowedOrigins only to allow other origins.
+{{- if .Values.wso2.config.corsAllowedOrigins }}
+corsAllowedOrigins = [
+    {{- range .Values.wso2.config.corsAllowedOrigins }}
+    {{ . | quote }},
+    {{- end }}
+]
+{{- end }}
 
 # =============================================================================
 # MI ARTIFACTS API CONFIGURATION
 # =============================================================================
 {{- if .Values.wso2.config.artifactsApiAllowInsecureTLS }}
-artifactsApiAllowInsecureTLS = {{ .Values.wso2.config.artifactsApiAllowInsecureTLS }}
+artifactsApiAllowInsecureTLS = true
+{{- else if (.Values.wso2.config.storage | default dict).artifactsApiTrustStorePath }}
+artifactsApiAllowInsecureTLS = false
 {{- end }}
 
 # =============================================================================
@@ -319,16 +327,29 @@ minIdleConnections = {{ .Values.wso2.config.storage.minIdleConnections }}
 {{- if .Values.wso2.config.storage.maxConnectionLifeTime }}
 maxConnectionLifeTime = {{ .Values.wso2.config.storage.maxConnectionLifeTime }}
 {{- end }}
+{{- if .Values.wso2.config.storage.dbUseTLS }}
+dbUseTLS = {{ .Values.wso2.config.storage.dbUseTLS }}
+{{- end }}
+{{- if .Values.wso2.config.storage.artifactsApiTrustStorePath }}
+artifactsApiTrustStorePath = {{ .Values.wso2.config.storage.artifactsApiTrustStorePath | quote }}
+{{- end }}
+{{- if .Values.wso2.config.secureVault.enabled }}
+{{- if and .Values.wso2.config.secureVault.secrets .Values.wso2.config.secureVault.secrets.artifactsApiTrustStorePassword }}
+artifactsApiTrustStorePassword = "$secret{artifactsApiTrustStorePassword}"
+{{- end }}
+{{- else if .Values.wso2.config.storage.artifactsApiTrustStorePassword }}
+artifactsApiTrustStorePassword = {{ .Values.wso2.config.storage.artifactsApiTrustStorePassword | quote }}
+{{- end }}
+{{- end }}
+# ICP reads artifactsApiAllowInsecureTLS both at the top level and here; keep the two in step.
+# ICP defaults it to true, which skips certificate checks and ignores the truststore. So when a
+# truststore is set, write false unless the user asked for insecure TLS.
+{{- if .Values.wso2.config.artifactsApiAllowInsecureTLS }}
+artifactsApiAllowInsecureTLS = true
+{{- else if (.Values.wso2.config.storage | default dict).artifactsApiTrustStorePath }}
+artifactsApiAllowInsecureTLS = false
 {{- end }}
 
-{{- if .Values.wso2.config.secureVault.enabled }}
-[icp_server.storage.secrets]
-{{- if .Values.wso2.config.secureVault.secrets }}
-{{- if .Values.wso2.config.secureVault.secrets.secDbPassword }}
-secDbPassword = {{ .Values.wso2.config.secureVault.secrets.secDbPassword | quote }}
-{{- end }}
-{{- end }}
-{{- end }}
 
 [[ballerina.log.modules]]
 name = "wso2/icp_server"
@@ -336,3 +357,20 @@ level = {{ .Values.wso2.config.logLevel | default "INFO" | quote }}
 
 [ballerina.http.traceLogAdvancedConfig]
 console = false
+
+# =============================================================================
+# ENCRYPTED SECRETS CONFIGURATION
+# =============================================================================
+# Holds every value referenced as "$secret{alias}" in any section. ICP treats this top-level
+# [secrets] table and [icp_server.secrets] as the same thing; [secrets] is the form ICP 2.1.0
+# documents and the one its cipher tool encrypts. Do not add both: ICP then refuses to start.
+# Keep it at the end of the file. In TOML every key after a table header belongs to that table,
+# so a secrets table in the middle would swallow the settings that follow it.
+{{- if and .Values.wso2.config.secureVault.enabled .Values.wso2.config.secureVault.secrets }}
+[secrets]
+{{- range $alias, $value := .Values.wso2.config.secureVault.secrets }}
+{{- if $value }}
+{{ $alias }} = {{ $value | quote }}
+{{- end }}
+{{- end }}
+{{- end }}

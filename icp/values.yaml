@@ -139,7 +139,7 @@ wso2:
       # -- TTL of the affinity cookie
       cookieTTL: "3600s"
 
-  # Integration Control Plane (ICP) 2.0 product configurations
+  # Integration Control Plane (ICP) 2.1 product configurations
   config:
     # -- ICP server port (console, GraphQL, observability, auth — all served here)
     serverPort: 9446
@@ -163,12 +163,34 @@ wso2:
     frontendJwtHMACSecret: ""
     # -- Allow insecure TLS for MI artifacts API
     artifactsApiAllowInsecureTLS: false
+    # -- Reach MI management APIs through the heartbeat tunnel instead of calling the MI pod directly
+    #    (for MI behind a load balancer). Needs an MI version that supports tunneled commands.
+    # miTunnelEnabled: false
+    # -- How often (seconds) the workflow tunnel is swept for expired mutations
+    # workflowSweepIntervalSeconds: 300
+    # -- Audit log file (JSONL). Set to "" to turn off file output.
+    # auditLogFilePath: "../logs/audit.log"
+    # -- Extra allowed CORS origins. Defaults to https://<hostname>; set only to allow other origins.
+    # corsAllowedOrigins:
+    #   - "https://icp.wso2.com"
     # Credentials database configuration
     credentialsDb: {}
     # Primary database / storage configuration
     storage:
       # -- Deployment type for runtime discovery. "K8S" enables Kubernetes-native MI pod discovery; "VM" for static/VM deployments.
       deploymentType: "K8S"
+      # -- Database type (h2, mysql, mssql, postgresql, oracle)
+      # dbType: "h2"
+      # -- Use TLS (TCPS) for the database connection (Oracle only, e.g. Autonomous Database)
+      # dbUseTLS: false
+      # -- Truststore (JKS or PKCS12) used to verify MI management API certificates.
+      #    Mount the file into the pod yourself. When this is set, the chart writes
+      #    artifactsApiAllowInsecureTLS = false so ICP checks certificates against this truststore,
+      #    unless artifactsApiAllowInsecureTLS is set to true.
+      # artifactsApiTrustStorePath: "../conf/security/mi-truststore.p12"
+      # -- Truststore password. Used only when secureVault.enabled=false. With secure vault, set
+      #    secureVault.secrets.artifactsApiTrustStorePassword instead; this value is then ignored.
+      # artifactsApiTrustStorePassword: ""
     # SSO (OIDC) configuration
     sso:
       # -- Enable/Disable SSO authentication
@@ -187,11 +209,13 @@ wso2:
       # allowInsecureTLS: false
       # -- OIDC client ID registered with the identity provider
       # clientId: ""
-      # -- OIDC client secret. When secureVault.enabled=true this value is written
-      #    into [icp_server.secrets] as ssoClientSecret and referenced via $secret{ssoClientSecret}.
+      # -- OIDC client secret. Must be non-empty for ssoClientSecret to be written at all.
+      #    When secureVault.enabled=true, this value is not used: the chart writes
+      #    ssoClientSecret = "$secret{ssoClientSecret}" instead, so put the encrypted value in
+      #    secureVault.secrets.ssoClientSecret. Any non-empty placeholder works here.
       # clientSecret: ""
       # -- Redirect URI registered with the identity provider (must match exactly)
-      # redirectUri: "https://icp.wso2.com/auth/callback"
+      # redirectUri: "https://icp.wso2.com/sso/callback"
       # -- JWT claim to use as the ICP username ("email" or "preferred_username")
       # usernameClaim: "email"
       # -- OIDC scopes to request (openid is required)
@@ -199,6 +223,15 @@ wso2:
       #   - openid
       #   - email
       #   - profile
+      # -- Allow only SSO login (turns off username/password login). Needs adminClaim and adminValues.
+      # passwordLoginDisabled: false
+      # -- IdP claim that marks ICP super admins (required when passwordLoginDisabled is true)
+      # adminClaim: "groups"
+      # -- Claim values that grant super admin (required when passwordLoginDisabled is true)
+      # adminValues:
+      #   - "icp-platform-admins"
+      # -- Manage group membership from IdP claims. Needs passwordLoginDisabled: true.
+      # federatedAccessControlEnabled: false
     # LDAP user store configuration
     # ldap:
     #   # -- Enable LDAP user store (set to true to activate)
@@ -242,13 +275,15 @@ wso2:
     secureVault:
       # -- Enable/Disable secure vault
       enabled: false
-      # -- Encrypted secret values written into [icp_server.secrets] in deployment.toml.
+      # -- Encrypted secret values written into the top-level [secrets] table in deployment.toml.
       #    Each key must match the alias used in the $secret{<alias>} reference.
       #    Provide the base64-encoded ciphertext produced by the WSO2 cipher tool.
       # secrets:
       #   secretJWTsecret: "<encrypted-jwt-secret>"          # alias for frontendJwtHMACSecret
       #   secCredsDbPassword: "<encrypted-creds-db-password>" # alias for credentialsDbPassword
       #   secDbPassword: "<encrypted-storage-db-password>"    # alias for storage.dbPassword
+      #   ssoClientSecret: "<encrypted-sso-client-secret>"    # alias for sso.clientSecret
+      #   artifactsApiTrustStorePassword: "<encrypted-password>" # alias for storage.artifactsApiTrustStorePassword
 
   deployment:
     securityContext:
@@ -271,7 +306,7 @@ wso2:
     # -- Hostname of the ICP deployment
     hostname: "icp.wso2.com"
     # -- Build version of the ICP
-    BuildVersion: "2.0.0"
+    BuildVersion: "2.1.0"
     # -- K8s secret name which contains JKS files
     JKSSecretName: ""
     # -- imagePullSecrets for private docker registry
@@ -282,7 +317,7 @@ wso2:
       # -- Container image digest
       digest: ""
       # -- Container image tag
-      tag: "2.0.0"
+      tag: "2.1.0"
       # -- Container image pull policy. Refer (https://kubernetes.io/docs/concepts/containers/images/#updating-images)
       pullPolicy: IfNotPresent
 
