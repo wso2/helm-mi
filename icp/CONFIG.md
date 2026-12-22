@@ -42,7 +42,7 @@ A Helm chart for the deployment of WSO2 Integration Control Plane (ICP)
 | wso2.config.storage | object | `{}` |  |
 | wso2.deployment.BuildVersion | string | `"2.1.0"` | Build version of the ICP |
 | wso2.deployment.JKSSecretName | string | `""` | K8s secret name which contains JKS files |
-| wso2.deployment.configMaps | object | `{"entryPoint":{"defaultMode":"0407"}}` | Set UNIX permissions over the startup scripts |
+| wso2.deployment.configMaps | object | `{"entryPoint":{"defaultMode":"0555"}}` | Set UNIX permissions over the startup scripts |
 | wso2.deployment.cpuUtilizationPercentage | int | `75` | Average CPU utilization percentage for HPA |
 | wso2.deployment.envs | list | `nil` | Environment variables for the ICP deployment |
 | wso2.deployment.hostname | string | `"icp.wso2.com"` | Hostname of the ICP deployment |
