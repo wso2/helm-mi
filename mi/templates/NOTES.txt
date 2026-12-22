@@ -105,7 +105,18 @@ Ports:
   - Management API: {{ add 9164 .Values.wso2.config.portOffset -10 }}
   - Metrics/Health: {{ add 9201 .Values.wso2.config.portOffset -10 }}
 
+{{- if and .Values.wso2.openshift.enabled (not .Values.wso2.gatewayAPI.enabled) }}
+
+OpenShift Routes:
+  - Integrations: https://{{ .Values.wso2.deployment.hostname }}/
+  - Management API: https://{{ .Values.wso2.deployment.hostname }}/management
+
+Verify the Routes:
+  oc get route -n {{ .Release.Namespace }}
+{{- else }}
+
 Health Check:
   curl http://<GATEWAY_IP>/healthz -H "Host: {{ .Values.wso2.deployment.hostname }}"
+{{- end }}
 
 ================================================================================

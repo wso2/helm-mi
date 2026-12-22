@@ -247,7 +247,7 @@ wso2:
     # -- Set UNIX permissions over the startup scripts
     configMaps:
       entryPoint:
-        defaultMode: "0407"
+        defaultMode: "0555"
 
   # Integration Control Plane (ICP) 2.1 product configurations
   config:

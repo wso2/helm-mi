@@ -296,7 +296,7 @@ A Helm chart for the deployment of WSO2 Micro Integrator
 | wso2.deployment.BuildVersion | string | `"4.7.0"` | Build version of the Micro Integrator |
 | wso2.deployment.JKSSecretName | string | `""` | K8s secret name which contains JKS files |
 | wso2.deployment.cmdArgs | string | `nil` | List of Command line arguments passed to startup script |
-| wso2.deployment.configMaps | object | `{"entryPoint":{"defaultMode":"0407"}}` | Set UNIX permissions over the startup scripts |
+| wso2.deployment.configMaps | object | `{"entryPoint":{"defaultMode":"0555"}}` | Set UNIX permissions over the startup scripts |
 | wso2.deployment.envs | list | `nil` | Environment variables for the Micro integrator deployment |
 | wso2.deployment.annotations | list | `nil` | Annotations for the Micro integrator deployment |
 | wso2.deployment.hostname | string | `""` | Hostname of the Micro Integrator deployment |

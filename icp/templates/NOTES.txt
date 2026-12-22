@@ -9,7 +9,7 @@ Namespace: {{ .Release.Namespace }}
   !! PRODUCTION WARNING: BUNDLED SELF-SIGNED CA CERTIFICATE IN USE !!
 ================================================================================
   wso2.deployment.JKSSecretName is not set. The OpenShift Route is using the
-  bundled self-signed CA certificate which EXPIRES on 2026-12-14 and is
+  bundled self-signed CA certificate which EXPIRES on 2028-06-06 and is
   intended for local/development use only.
 
   For production deployments, create a Kubernetes Secret containing your CA
@@ -121,6 +121,15 @@ Service: {{ template "resource.prefix" . }}-{{ .Release.Name }}
 Port:
   - HTTPS (All ICP endpoints): {{ .Values.wso2.config.serverPort }}
 
+{{- if and .Values.wso2.openshift.enabled (not .Values.wso2.gatewayAPI.enabled) }}
+
+OpenShift Route:
+  - Dashboard UI: https://{{ .Values.wso2.deployment.hostname }}/
+
+Verify the Route:
+  oc get route -n {{ .Release.Namespace }}
+{{- else }}
+
 Endpoints (all via HTTPS on the above port):
   - Dashboard UI: https://<GATEWAY_IP>:{{ .Values.wso2.config.serverPort }}/
   - Management API: https://<GATEWAY_IP>:{{ .Values.wso2.config.serverPort }}/dashboard/api/
@@ -128,5 +137,6 @@ Endpoints (all via HTTPS on the above port):
 
 Example Health Check:
   curl -k https://<GATEWAY_IP>:{{ .Values.wso2.config.serverPort }}/dashboard/api/healthz -H "Host: {{ .Values.wso2.deployment.hostname }}"
+{{- end }}
 
 ================================================================================
